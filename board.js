@@ -1,6 +1,7 @@
 // Card model shared by the web app (browser) and scripts/board-cli.mjs (Node). Pure functions, no DOM, no I/O.
 // Live data is rows in Supabase (table `cards`); Board.md is a read-only markdown export of those rows.
-export const COLUMNS = ['Inbox', 'Notes', 'Today', 'Continue', 'Done'];
+export const COLUMNS = ['Inbox', 'Todo', 'Notes', 'Today', 'Continue', 'Done'];
+export const LABELS = { Todo: 'To do' };
 
 const CARD = /^- \[( |x)\] (.*)$/;
 const DONE_DATE = / ✅ (\d{4}-\d{2}-\d{2})$/;

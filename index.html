@@ -39,13 +39,13 @@ button:disabled{opacity:.5;cursor:default}
 /* Board columns */
 #chips{display:none;gap:6px;margin-bottom:10px}
 #chips button{flex:1;padding:7px 4px;font-size:12px;background:var(--col);color:var(--dim)} #chips button.on{color:var(--accent);outline:1px solid var(--line)}
-#cols{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+#cols{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
 .col{background:var(--col);border:1px solid var(--line);border-radius:8px;padding:10px;min-height:60vh}
 .col h2{font-size:12px;text-transform:uppercase;letter-spacing:1px;margin:2px 4px 10px;color:var(--dim);display:flex;justify-content:space-between}
-.col-today h2{color:var(--accent)} .col-continue h2{color:var(--warn)}
+.col-today h2{color:var(--accent)} .col-continue h2{color:var(--warn)} .col-todo h2{color:var(--text)}
 .col h2 span{background:var(--line);color:var(--text);border-radius:10px;padding:0 7px}
 .card{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--line);border-radius:8px;padding:9px 10px;margin-bottom:8px;cursor:pointer}
-.col-today .card{border-left-color:var(--accent)} .col-continue .card{border-left-color:var(--warn)} .card.inbox{border-left-color:var(--ok)}
+.col-today .card{border-left-color:var(--accent)} .col-continue .card{border-left-color:var(--warn)} .col-todo .card{border-left-color:var(--pill)} .card.inbox{border-left-color:var(--ok)}
 .card .t{font-weight:600;overflow-wrap:anywhere}
 .card .meta{color:var(--dim);font-size:11px;margin-top:4px} .card .meta a{color:var(--accent)}
 .card .why{color:var(--ok);font-size:12px;margin-top:4px}
@@ -149,13 +149,14 @@ label{display:block;margin:10px 0 4px;color:var(--dim);font-size:12px}
 <div id="toast"><span id="toast-msg"></span><button id="toast-btn" hidden></button></div>
 
 <script type="module">
-import { newCard, clean, rowToCard, cardToRow, today } from './board.js';
+import { LABELS, newCard, clean, rowToCard, cardToRow, today } from './board.js';
 
 // Supabase project "pureteam". The publishable key is public by design; every request also carries the per-device board
 // key (X-Board-Key), which the tables' row-level policies check. No key = no rows.
 const SB = 'https://ricbdyrrcwcyjlmowpnf.supabase.co/rest/v1/';
 const SB_PUB = 'sb_publishable_PvTe4pZrqLa_zSld9xNRUQ_0mLXsQg0';
-const BOARD_COLS = ['Notes', 'Today', 'Continue'];
+const BOARD_COLS = ['Todo', 'Notes', 'Today', 'Continue'];
+const label = n => LABELS[n] || n;
 const TABS = ['board', 'inbox', 'team', 'calendar', 'pages'];
 const $ = id => document.getElementById(id);
 const store = { // localStorage can throw (private mode): the app still works, just forgets on close
@@ -271,8 +272,8 @@ function cardHtml(c, colName) {
   const meta = [f.project, c.date && `✓ ${c.date}`, f.billable === 'true' && 'billable', f.src && f.src !== 'inbox' && `from ${f.src}`].filter(Boolean).join(' · ');
   const link = f.link ? ` <a href="${esc(f.link)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">open ↗</a>` : '';
   const moves = inbox
-    ? `<button data-move="Notes" class="primary">Accept → Notes</button><button data-move="Today">→ Today</button><button data-del class="danger">Dismiss</button>`
-    : [...BOARD_COLS, 'Done'].filter(n => n !== colName).map(n => `<button data-move="${n}">→ ${n}</button>`).join('') + `<button data-edit>Edit</button><button data-del class="danger">Delete</button>`;
+    ? `<button data-move="Todo" class="primary">Accept → To do</button><button data-move="Today">→ Today</button><button data-del class="danger">Dismiss</button>`
+    : [...BOARD_COLS, 'Done'].filter(n => n !== colName).map(n => `<button data-move="${n}">→ ${label(n)}</button>`).join('') + `<button data-edit>Edit</button><button data-del class="danger">Delete</button>`;
   return `<div class="card${open.has(c.id) ? ' open' : ''}${inbox ? ' inbox' : ''}" draggable="${!inbox}" data-id="${esc(c.id)}">
     <div class="t">${esc(c.title)}</div>
     ${f.why ? `<div class="why">${esc(f.why)}</div>` : ''}
@@ -287,10 +288,10 @@ function renderBoard() {
   $('tidy').hidden = !untidy && !tidy;
   $('tidy').disabled = !!tidy;
   $('tidy').textContent = tidy ? '✨ Tidying…' : `✨ Tidy ${untidy}`;
-  $('chips').innerHTML = BOARD_COLS.map(n => `<button data-chip="${n}" class="${n === chip ? 'on' : ''}">${n} ${cardsIn(n).length}</button>`).join('');
+  $('chips').innerHTML = BOARD_COLS.map(n => `<button data-chip="${n}" class="${n === chip ? 'on' : ''}">${label(n)} ${cardsIn(n).length}</button>`).join('');
   $('cols').innerHTML = BOARD_COLS.map(name => {
     const cards = cardsIn(name);
-    return `<div class="col col-${name.toLowerCase()}" data-col="${name}"><h2>${name}<span>${cards.length}</span></h2>${cards.map(c => cardHtml(c, name)).join('') || '<div class="empty">Nothing here</div>'}</div>`;
+    return `<div class="col col-${name.toLowerCase()}" data-col="${name}"><h2>${label(name)}<span>${cards.length}</span></h2>${cards.map(c => cardHtml(c, name)).join('') || '<div class="empty">Nothing here</div>'}</div>`;
   }).join('');
 }
 function renderInbox() {

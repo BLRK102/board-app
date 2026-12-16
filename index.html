@@ -27,7 +27,8 @@ header h1{font-size:15px;margin:0;color:var(--accent);letter-spacing:.5px}
 #tabs a .b:empty{display:none}
 main{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch}
 section[data-tab]{display:none;padding:12px 16px 24px} section[data-tab].on{display:block}
-section[data-tab="pages"]{padding:0;height:100%} section[data-tab="pages"].on{display:flex}
+section[data-tab="pages"]{padding:0;height:100%} section[data-tab="pages"].on{display:flex;flex-direction:column}
+.pbar{display:flex;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);flex:0 0 auto} .pbar button{padding:6px 12px;font-size:12px} .pbar span{color:var(--dim);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 input,textarea,select{background:var(--col);border:1px solid var(--line);color:var(--text);padding:10px 12px;border-radius:6px;font:inherit;width:100%}
 button{background:var(--card);color:var(--text);border:0;padding:10px 16px;border-radius:6px;font:inherit;font-weight:600;cursor:pointer}
 button.primary{background:var(--accent);color:var(--on-accent)}
@@ -123,7 +124,7 @@ label{display:block;margin:10px 0 4px;color:var(--dim);font-size:12px}
   <section data-tab="inbox"><div id="inbox" class="list"></div></section>
   <section data-tab="team"><div id="team" class="list"></div></section>
   <section data-tab="calendar"><div id="full"></div></section>
-  <section data-tab="pages"><iframe id="pagesframe" title="Pure Pages" loading="lazy"></iframe></section>
+  <section data-tab="pages"><div class="pbar"><button id="pback">← Back</button><button id="phub">Hub</button><span id="ptitle"></span></div><iframe id="pagesframe" title="Pure Pages" loading="lazy"></iframe></section>
 </main>
 
 <section id="setup" hidden>
@@ -193,6 +194,11 @@ function route() {
   $('app').scrollTop = 0;
 }
 addEventListener('hashchange', route);
+// Pages tab: the hub opens other pages inside the frame, so give it its own Back and Hub (the frame is same-origin).
+const frame = $('pagesframe'), fwin = () => { try { return frame.contentWindow; } catch { return null; } };
+$('pback').addEventListener('click', () => fwin()?.history.back());
+$('phub').addEventListener('click', () => { frame.src = 'pages/'; });
+frame.addEventListener('load', () => { try { $('ptitle').textContent = frame.contentDocument.title || ''; } catch { $('ptitle').textContent = ''; } });
 
 // ---- Supabase ----
 async function api(method, path, body, prefer = 'return=minimal') {

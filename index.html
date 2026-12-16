@@ -59,7 +59,21 @@ button:disabled{opacity:.5;cursor:default}
 .empty{color:var(--dim);padding:24px 0;text-align:center}
 /* Inbox + Team lists */
 .list{display:grid;gap:8px;max-width:min(900px,100%)}
-.ag{background:var(--col);border:1px solid var(--line);border-left:3px solid var(--line);border-radius:8px;padding:10px 12px;cursor:pointer}
+.team{display:grid;gap:14px;max-width:1500px}
+.chief{background:var(--col);border:1px solid var(--accent);border-radius:8px;padding:12px 14px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.chief b{color:var(--accent);font-size:15px} .chief span{color:var(--dim);font-size:12.5px}
+.crews{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.crew{background:var(--col);border:1px solid var(--line);border-radius:8px;padding:10px}
+.crew h2{font-size:12px;text-transform:uppercase;letter-spacing:1px;margin:2px 4px 10px;color:var(--dim);display:flex;justify-content:space-between}
+.crew h2 small{text-transform:none;letter-spacing:0;font-weight:400}
+.crew .ag{margin-bottom:8px} .crew .ag:last-child{margin-bottom:0}
+.ag{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--line);border-radius:8px;padding:10px 12px;cursor:pointer}
+.ag .brief{display:none;gap:6px;margin-top:8px} .ag.open .brief{display:flex} .ag .brief input{padding:7px 10px} .ag .brief button{padding:7px 12px;font-size:12px;white-space:nowrap}
+.runs{background:var(--col);border:1px solid var(--line);border-radius:8px;padding:10px}
+.runs h2{font-size:12px;text-transform:uppercase;letter-spacing:1px;margin:2px 4px 10px;color:var(--dim)}
+.run{display:grid;grid-template-columns:auto 1fr auto;gap:4px 10px;padding:6px 8px;border-top:1px solid var(--line);font-size:12.5px;align-items:baseline}
+.run:first-of-type{border-top:0} .run .n{font-weight:600} .run .r{grid-column:2;color:var(--dim)} .run .m{color:var(--dim);font-family:ui-monospace,Consolas,monospace;font-size:11.5px}
+.run.failed .n{color:var(--danger)} .run.live .n{color:var(--accent)}
 .ag.running{border-left-color:var(--accent)} .ag.done{border-left-color:var(--ok)} .ag.failed{border-left-color:var(--danger)}
 .ag .n{font-weight:600;display:flex;align-items:center;gap:8px} .ag .n i{width:8px;height:8px;border-radius:50%;background:var(--pill);display:inline-block}
 .ag.running .n i{background:var(--accent);animation:pulse 1.2s infinite} .ag.done .n i{background:var(--ok)} .ag.failed .n i{background:var(--danger)}
@@ -152,7 +166,7 @@ label{display:block;margin:10px 0 4px;color:var(--dim);font-size:12px}
 <div id="toast"><span id="toast-msg"></span><button id="toast-btn" hidden></button></div>
 
 <script type="module">
-import { LABELS, newCard, clean, rowToCard, cardToRow, today } from './board.js?v=20261217102937';
+import { LABELS, newCard, clean, rowToCard, cardToRow, today } from './board.js?v=20261217105227';
 
 // Supabase project "pureteam". The publishable key is public by design; every request also carries the per-device board
 // key (X-Board-Key), which the tables' row-level policies check. No key = no rows.
@@ -307,17 +321,44 @@ function renderInbox() {
   $('inbox').innerHTML = cards.map(c => cardHtml(c, 'Inbox')).join('') || '<div class="empty">Inbox is clear. The sweep runs every morning.</div>';
 }
 const ago = iso => { const m = (Date.now() - Date.parse(iso)) / 60000; return m < 1 ? 'now' : m < 60 ? `${m | 0} min` : m < 1440 ? `${(m / 60) | 0} h` : `${(m / 1440) | 0} d`; };
-function renderTeam() {
-  const order = { running: 0, failed: 1, done: 2, idle: 3 };
-  const list = [...agents].sort((a, b) => (order[a.status] ?? 9) - (order[b.status] ?? 9) || a.name.localeCompare(b.name));
-  $('team-badge').textContent = agents.filter(a => a.status === 'running').length || '';
-  $('team').innerHTML = list.map(a => `<div class="ag ${esc(a.status)}${openAgents.has(a.name) ? ' open' : ''}" data-agent="${esc(a.name)}">
+const CREWS = [
+  ['Build', 'probe → debugger → builder → improver', ['pt-probe', 'pt-debugger', 'pt-builder', 'pt-improver']],
+  ['Quality', 'ui · perf · look · release gate', ['pt-ui', 'pt-perf', 'pt-look', 'pt-release-gate']],
+  ['Ops', 'inbox · build box · assets', ['pt-inbox', 'pt-buildbox', 'pt-asset']],
+  ['Escalation', 'only after the tier below fails', ['pt-debugger-opus', 'pt-builder-opus', 'pt-fable']],
+];
+const fmtDur = ms => ms < 60e3 ? `${Math.round(ms / 1e3)} s` : ms < 3600e3 ? `${Math.round(ms / 60e3)} min` : `${(ms / 3600e3).toFixed(1)} h`;
+function agentHtml(a) {
+  const open = openAgents.has(a.name);
+  return `<div class="ag ${esc(a.status)}${open ? ' open' : ''}" data-agent="${esc(a.name)}">
     <div class="n"><i></i>${esc(a.name)} <span class="tier">${esc(a.tier)}</span><span class="when">${a.updated_at ? ago(a.updated_at) : ''}</span></div>
-    <div class="t">${esc(a.status === 'running' ? a.task || 'running' : a.result || a.task || 'idle')}</div></div>`).join('');
+    <div class="t">${esc(a.status === 'running' ? a.task || 'running' : a.result || a.task || 'idle')}</div>
+    <div class="brief"><input placeholder="Brief ${esc(a.name)}… (queued for the next Claude session)" data-brief="${esc(a.name)}" onclick="event.stopPropagation()"><button class="primary" data-send="${esc(a.name)}">Queue</button></div></div>`;
+}
+function renderTeam() {
+  const byName = Object.fromEntries(agents.map(a => [a.name, a]));
+  const order = { running: 0, failed: 1, done: 2, idle: 3 };
+  const running = agents.filter(a => a.status === 'running');
+  $('team-badge').textContent = running.length || '';
+  let runs = [];
+  try { runs = JSON.parse(meta.runs || '[]'); } catch {}
+  const week = Date.now() - 7 * 864e5, wk = runs.filter(r => Date.parse(r.s) > week);
+  const queued = rows.filter(r => r.fields?.agent && r.col !== 'Archive');
+  const crews = CREWS.map(([name, sub, list]) => {
+    const members = list.map(n => byName[n]).filter(Boolean).sort((a, b) => (order[a.status] ?? 9) - (order[b.status] ?? 9));
+    return `<div class="crew"><h2>${name}<small>${esc(sub)}</small></h2>${members.map(agentHtml).join('')}</div>`;
+  }).join('');
+  const extra = agents.filter(a => !CREWS.some(c => c[2].includes(a.name)));
+  const runHtml = runs.slice(0, 25).map(r => `<div class="run${r.e ? (r.ok ? '' : ' failed') : ' live'}"><span class="n">${esc(r.n)}</span><span>${esc(r.t)}</span><span class="m">${r.e ? fmtDur(Date.parse(r.e) - Date.parse(r.s)) : 'running'} · ${ago(r.s)}</span>${r.r ? `<span class="r">${esc(r.r)}</span>` : ''}</div>`).join('');
+  $('team').innerHTML = `<div class="team">
+    <div class="chief"><b>Blake · chief of staff</b><span>${agents.length} agents</span><span>${running.length} running</span><span>${wk.length} runs this week · ${wk.filter(r => r.ok === false).length} failed</span><span>${queued.length} queued brief${queued.length === 1 ? '' : 's'}</span></div>
+    <div class="crews">${crews}${extra.length ? `<div class="crew"><h2>Other</h2>${extra.map(agentHtml).join('')}</div>` : ''}</div>
+    <div class="runs"><h2>Recent runs</h2>${runHtml || '<div class="empty">No runs yet</div>'}</div></div>`;
 }
 function render() {
   $('date').textContent = new Date().toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
-  renderInbox(); renderTeam();
+  renderInbox();
+  if (!document.activeElement?.dataset?.brief) renderTeam();
   if (tab === 'board') renderBoard();
   if (tab === 'calendar') renderFull();
 }
@@ -326,6 +367,15 @@ function render() {
 document.addEventListener('click', e => {
   const b = e.target.closest('button'), card = e.target.closest('.card'), ag = e.target.closest('.ag');
   if (b?.dataset.chip) { chip = b.dataset.chip; store.set('pt:chip', chip); document.querySelector(`.col[data-col="${chip}"]`)?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); renderBoard(); return; }
+  if (b?.dataset.send) {
+    e.stopPropagation();
+    const inp = document.querySelector(`input[data-brief="${b.dataset.send}"]`), text = inp?.value.trim();
+    if (!text) return;
+    addCard(newCard(new Set(rows.map(r => r.id)), { title: `${b.dataset.send}: ${text.slice(0, 60)}`, desc: [text], col: 'Todo', fields: { agent: b.dataset.send, src: store.get('pt:device', 'phone') } }));
+    toast(`Queued for ${b.dataset.send} — the next Claude session picks it up`);
+    return;
+  }
+  if (e.target.closest('.ag input')) return;
   if (ag) { openAgents.has(ag.dataset.agent) ? openAgents.delete(ag.dataset.agent) : openAgents.add(ag.dataset.agent); ag.classList.toggle('open'); return; }
   const pic = e.target.closest('[data-pic]');
   if (pic) { e.stopPropagation(); togglePic(pic.dataset.pic); return; }

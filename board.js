@@ -1,6 +1,6 @@
-// Board.md <-> object, plus the card operations. Pure functions, no DOM, no I/O:
-// shared by the web app (browser) and scripts/board-cli.mjs (Node).
-export const COLUMNS = ['Notes', 'Today', 'Continue', 'Done'];
+// Card model shared by the web app (browser) and scripts/board-cli.mjs (Node). Pure functions, no DOM, no I/O.
+// Live data is rows in Supabase (table `cards`); Board.md is a read-only markdown export of those rows.
+export const COLUMNS = ['Inbox', 'Notes', 'Today', 'Continue', 'Done'];
 
 const CARD = /^- \[( |x)\] (.*)$/;
 const DONE_DATE = / ✅ (\d{4}-\d{2}-\d{2})$/;
@@ -9,6 +9,27 @@ const FIELD = /\[(\w+):: ([^\]]*)\]/g;
 
 export const today = () => new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD, local time
 
+// ---- Supabase rows <-> cards ----
+// row: { id, col, title, desc: 'line\nline', fields: {}, done_date, pos }   card: { id, title, done, date, desc: [], fields, col, pos }
+export const rowToCard = r => ({
+  id: r.id, title: r.title, done: r.col === 'Done' || r.col === 'Archive', date: r.done_date || null,
+  desc: r.desc ? r.desc.split('\n') : [], fields: r.fields || {}, col: r.col, pos: r.pos,
+});
+export const cardToRow = (c, col = c.col) => ({
+  id: c.id, col, title: c.title, desc: (c.desc || []).join('\n'), fields: c.fields || {},
+  done_date: col === 'Done' || col === 'Archive' ? c.date : null, pos: c.pos ?? Date.now(),
+});
+// Rows -> the column structure the markdown writer and the app render. Archive rows are left out.
+export function boardFromRows(rows, front = []) {
+  const cols = COLUMNS.map(name => ({ name, extra: [], cards: [] }));
+  for (const r of [...rows].sort((a, b) => a.pos - b.pos)) {
+    const col = cols.find(c => c.name === r.col);
+    if (col) col.cards.push(rowToCard(r));
+  }
+  return { front, head: [], cols, tail: [] };
+}
+
+// ---- Board.md (export + one-off migrate) ----
 export function parse(text) {
   const b = { front: [], head: [], cols: [], tail: [] };
   const lines = text.replace(/^﻿/, '').replace(/\r\n/g, '\n').split('\n');
@@ -30,7 +51,7 @@ export function parse(text) {
     if (!line.trim()) { card = null; continue; }
     if (col && (m = line.match(CARD))) {
       const d = m[2].match(DONE_DATE);
-      card = { id: '', title: d ? m[2].slice(0, d.index) : m[2], done: m[1] === 'x', date: d ? d[1] : null, desc: [], fields: {} };
+      card = { id: '', title: d ? m[2].slice(0, d.index) : m[2], done: m[1] === 'x', date: d ? d[1] : null, desc: [], fields: {}, col: col.name };
       col.cards.push(card);
       continue;
     }
@@ -78,8 +99,7 @@ ${n}`) { h ^= ch.codePointAt(0); h = Math.imul(h, 0x01000193) >>> 0; }
   return (h % 1679616).toString(36).padStart(4, '0');
 }
 
-export function newId(b) {
-  const used = new Set(allCards(b).map(c => c.id));
+export function newId(used = new Set()) {
   let id = '';
   while (id.length !== 4 || used.has(id)) id = Math.random().toString(36).slice(2, 6);
   return id;
@@ -88,7 +108,7 @@ export function newId(b) {
 const oneLine = s => String(s ?? '').replace(/\s+/g, ' ').trim();
 
 // Keeps every card writable as markdown: one-line title, no blank or field-looking desc lines, no brackets in values.
-function clean(c) {
+export function clean(c) {
   c.title = oneLine(c.title);
   c.desc = (c.desc || []).flatMap(d => String(d).split('\n'))
     .map(d => d.trim().replace(/\[(\w+)::/g, '[$1:')).filter(Boolean);
@@ -98,111 +118,15 @@ function clean(c) {
   return c;
 }
 
-export function newCard(b, { title, desc = [], fields = {} }) {
-  return clean({ id: newId(b), title, done: false, date: null, desc, fields });
+export function newCard(used, { title, desc = [], fields = {}, col = 'Notes' }) {
+  return clean({ id: newId(used), title, done: false, date: null, desc, fields, col, pos: Date.now() });
 }
 
-export function column(b, name) {
-  let c = b.cols.find(c => c.name.toLowerCase() === name.toLowerCase());
-  if (!c) b.cols.push(c = { name, extra: [], cards: [] });
-  return c;
-}
+export const column = (b, name) => b.cols.find(c => c.name.toLowerCase() === String(name).toLowerCase());
+export const colName = n => COLUMNS.find(c => c.toLowerCase() === String(n).toLowerCase());
 
-export function findCard(b, id) {
-  for (const col of b.cols) {
-    const index = col.cards.findIndex(c => c.id === id);
-    if (index >= 0) return { col, index, card: col.cards[index] };
-  }
-  return null;
-}
-
-// Returns null when applied, else why not ('gone' = the card no longer exists).
-export function applyOp(b, op) {
-  const found = op.id ? findCard(b, op.id) : null;
-  switch (op.type) {
-    case 'add': {
-      if (findCard(b, op.card.id)) return null; // already applied (replay after a conflict)
-      const card = clean(structuredClone(op.card));
-      if (!card.title) return 'empty';
-      column(b, op.col || 'Notes').cards.push(card);
-      return null;
-    }
-    case 'move': {
-      if (!found) return 'gone';
-      const to = column(b, op.col);
-      found.col.cards.splice(found.index, 1);
-      to.cards.push(found.card);
-      found.card.done = to.name === 'Done';
-      found.card.date = found.card.done ? (found.card.date || op.date || today()) : null;
-      return null;
-    }
-    case 'edit':
-      if (!found) return 'gone';
-      if ('title' in op.patch && !oneLine(op.patch.title)) return 'empty';
-      Object.assign(found.card, structuredClone(op.patch));
-      clean(found.card);
-      return null;
-    case 'delete':
-      if (found) found.col.cards.splice(found.index, 1);
-      return null;
-    case 'rollover':
-      rollover(b, op.date);
-      return null;
-    case 'flag': // front-matter switch, e.g. tidy: requested ('' removes it)
-      if (!/^\w+$/.test(op.key)) return 'unknown';
-      setFront(b, op.key, oneLine(op.value));
-      return null;
-    default:
-      return 'unknown';
-  }
-}
-
-export function replay(text, ops) {
-  const board = parse(text), errors = [];
-  for (const op of ops) {
-    const error = applyOp(board, op);
-    if (error) errors.push({ op, error });
-  }
-  return { board, errors };
-}
-
-const front = (b, key) => (b.front.find(l => l.startsWith(`${key}:`)) || '').slice(key.length + 1).trim();
-function setFront(b, key, value) {
-  const i = b.front.findIndex(l => l.startsWith(`${key}:`));
-  if (value === '') { if (i >= 0) b.front.splice(i, 1); return; }
-  if (i < 0) b.front.push(`${key}: ${value}`); else b.front[i] = `${key}: ${value}`;
-}
-export const getFlag = front;
-
-export const needsRollover = (b, day = today()) => front(b, 'rollover') < day;
-
-// Unfinished Today cards carry over to Continue. Safe to call any number of times a day.
-export function rollover(b, day = today()) {
-  if (!needsRollover(b, day)) return false;
-  column(b, 'Continue').cards.push(...column(b, 'Today').cards.splice(0));
-  setFront(b, 'rollover', day);
-  return true;
-}
-
-// Takes Done cards finished more than keepDays ago off the board, grouped by 'YYYY-MM' for the archive files.
-export function takeArchive(b, day = today(), keepDays = 7) {
+// Done cards finished more than keepDays ago leave the board for the archive files, grouped by 'YYYY-MM'.
+export function archivable(cards, day = today(), keepDays = 7) {
   const cutoff = new Date(Date.parse(day) - keepDays * 864e5).toISOString().slice(0, 10);
-  const done = column(b, 'Done'), out = {};
-  done.cards = done.cards.filter(c => {
-    if (!c.date || c.date >= cutoff) return true;
-    (out[c.date.slice(0, 7)] ||= []).push(c);
-    return false;
-  });
-  return out;
-}
-
-// GitHub's contents API speaks base64; these keep UTF-8 (emoji, accents) intact.
-export function toBase64(text) {
-  let bin = '';
-  for (const byte of new TextEncoder().encode(text)) bin += String.fromCharCode(byte);
-  return btoa(bin);
-}
-export function fromBase64(b64) {
-  const bin = atob(b64.replace(/\s/g, ''));
-  return new TextDecoder().decode(Uint8Array.from(bin, ch => ch.charCodeAt(0)));
+  return cards.filter(c => c.col === 'Done' && c.date && c.date < cutoff);
 }

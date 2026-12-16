@@ -49,6 +49,7 @@ button:disabled{opacity:.5;cursor:default}
 .card .t{font-weight:600;overflow-wrap:anywhere}
 .card .meta{color:var(--dim);font-size:11px;margin-top:4px} .card .meta a{color:var(--accent)}
 .card .why{color:var(--ok);font-size:12px;margin-top:4px}
+.card .pics{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px} .card .pics button{padding:4px 10px;font-size:12px;background:var(--col)} .card .pics img{max-width:100%;max-height:70vh;border-radius:6px;border:1px solid var(--line);display:block;cursor:zoom-out}
 .card .d,.card .actions{display:none}
 .card.open .d{display:block;color:var(--dim);margin-top:6px;font-size:13px;white-space:pre-line;overflow-wrap:anywhere}
 .card.open .actions,.card.inbox .actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
@@ -149,7 +150,7 @@ label{display:block;margin:10px 0 4px;color:var(--dim);font-size:12px}
 <div id="toast"><span id="toast-msg"></span><button id="toast-btn" hidden></button></div>
 
 <script type="module">
-import { LABELS, newCard, clean, rowToCard, cardToRow, today } from './board.js?v=20261217075053';
+import { LABELS, newCard, clean, rowToCard, cardToRow, today } from './board.js?v=20261217080657';
 
 // Supabase project "pureteam". The publishable key is public by design; every request also carries the per-device board
 // key (X-Board-Key), which the tables' row-level policies check. No key = no rows.
@@ -167,6 +168,8 @@ const store = { // localStorage can throw (private mode): the app still works, j
 let rows = store.get('pt:cache', []);   // live cards (everything but Archive)
 let agents = [];
 let meta = {};                            // rollover, tidy, hours (JSON), git (JSON)
+let pics = {};                            // card id -> [{id, name}]  (metadata only; bytes load on tap)
+const shown = {};                         // image id -> data URL once loaded
 const open = new Set(), openAgents = new Set();
 
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -221,9 +224,10 @@ async function refresh() {
   if (busy || !store.get('pt:key', '')) return;
   busy++;
   try {
-    const [c, a, m] = await Promise.all([get('cards', '&col=neq.Archive&order=pos.asc'), get('agents', '&order=name.asc'), get('meta')]);
+    const [c, a, m, im] = await Promise.all([get('cards', '&col=neq.Archive&order=pos.asc'), get('agents', '&order=name.asc'), get('meta'), api('GET', 'images?select=id,card_id,name&order=created_at.asc', undefined, '')]);
     if (!c.length && !m.length && !a.length) { showSetup('Key rejected — no rows came back. Paste the board key again.'); return; }
     rows = c; agents = a; meta = Object.fromEntries(m.map(x => [x.key, x.value]));
+    pics = {}; for (const i of im) (pics[i.card_id] ||= []).push(i);
     store.set('pt:cache', rows);
     if ((meta.rollover || '') < today()) await rollover();
     if (tab === 'calendar') loadExtras();
@@ -279,6 +283,7 @@ function cardHtml(c, colName) {
     ${f.why ? `<div class="why">${esc(f.why)}</div>` : ''}
     ${c.desc.length ? `<div class="d"${inbox ? ' style="display:block"' : ''}>${esc(c.desc.join('\n'))}</div>` : ''}
     ${meta || link ? `<div class="meta">${esc(meta)}${link}</div>` : ''}
+    ${(pics[c.id] || []).length ? `<div class="pics">${pics[c.id].map(i => shown[i.id] ? `<img src="${shown[i.id]}" data-pic="${esc(i.id)}" alt="${esc(i.name)}">` : `<button data-pic="${esc(i.id)}">📷 ${esc(i.name)}</button>`).join('')}</div>` : ''}
     <div class="actions">${moves}</div>
   </div>`;
 }
@@ -320,6 +325,8 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button'), card = e.target.closest('.card'), ag = e.target.closest('.ag');
   if (b?.dataset.chip) { chip = b.dataset.chip; store.set('pt:chip', chip); document.querySelector(`.col[data-col="${chip}"]`)?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); renderBoard(); return; }
   if (ag) { openAgents.has(ag.dataset.agent) ? openAgents.delete(ag.dataset.agent) : openAgents.add(ag.dataset.agent); ag.classList.toggle('open'); return; }
+  const pic = e.target.closest('[data-pic]');
+  if (pic) { e.stopPropagation(); togglePic(pic.dataset.pic); return; }
   if (card) {
     const id = card.dataset.id;
     if (!b) { if (!card.classList.contains('inbox')) { open.has(id) ? open.delete(id) : open.add(id); card.classList.toggle('open'); } return; }
@@ -335,6 +342,13 @@ document.addEventListener('click', e => {
     else if (d.fd) { fullSel = d.fd; renderFull(); }
   }
 });
+async function togglePic(id) {
+  if (shown[id]) { delete shown[id]; render(); return; }
+  try {
+    const [i] = await api('GET', `images?id=eq.${q(id)}&select=mime,data`, undefined, '');
+    if (i) { shown[id] = `data:${i.mime};base64,${i.data}`; render(); }
+  } catch { toast('Could not load the image'); }
+}
 // Phone: keep the chip in step with the column that was swiped to
 $('cols').addEventListener('scroll', () => {
   const w = $('cols').clientWidth, i = Math.round($('cols').scrollLeft / Math.max(1, w));

@@ -166,7 +166,7 @@ label{display:block;margin:10px 0 4px;color:var(--dim);font-size:12px}
 <div id="toast"><span id="toast-msg"></span><button id="toast-btn" hidden></button></div>
 
 <script type="module">
-import { LABELS, newCard, clean, rowToCard, cardToRow, today } from './board.js?v=20261217105227';
+import { LABELS, newCard, clean, rowToCard, cardToRow, today } from './board.js?v=20261217110413';
 
 // Supabase project "pureteam". The publishable key is public by design; every request also carries the per-device board
 // key (X-Board-Key), which the tables' row-level policies check. No key = no rows.
@@ -322,9 +322,9 @@ function renderInbox() {
 }
 const ago = iso => { const m = (Date.now() - Date.parse(iso)) / 60000; return m < 1 ? 'now' : m < 60 ? `${m | 0} min` : m < 1440 ? `${(m / 60) | 0} h` : `${(m / 1440) | 0} d`; };
 const CREWS = [
-  ['Build', 'probe → debugger → builder → improver', ['pt-probe', 'pt-debugger', 'pt-builder', 'pt-improver']],
+  ['Build', 'probe → debugger → builder → reviewer → tester', ['pt-probe', 'pt-debugger', 'pt-builder', 'pt-reviewer', 'pt-tester', 'pt-improver', 'pt-graph']],
   ['Quality', 'ui · perf · look · release gate', ['pt-ui', 'pt-perf', 'pt-look', 'pt-release-gate']],
-  ['Ops', 'inbox · build box · assets', ['pt-inbox', 'pt-buildbox', 'pt-asset']],
+  ['Ops', 'inbox · build box · assets · courses · pages · research', ['pt-inbox', 'pt-buildbox', 'pt-asset', 'pt-course', 'pt-pages', 'pt-research']],
   ['Escalation', 'only after the tier below fails', ['pt-debugger-opus', 'pt-builder-opus', 'pt-fable']],
 ];
 const fmtDur = ms => ms < 60e3 ? `${Math.round(ms / 1e3)} s` : ms < 3600e3 ? `${Math.round(ms / 60e3)} min` : `${(ms / 3600e3).toFixed(1)} h`;

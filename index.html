@@ -167,7 +167,7 @@ label{display:block;margin:10px 0 4px;color:var(--dim);font-size:12px}
 <div id="toast"><span id="toast-msg"></span><button id="toast-btn" hidden></button></div>
 
 <script type="module">
-import { LABELS, newCard, clean, rowToCard, cardToRow, today } from './board.js?v=20261217115720';
+import { LABELS, newCard, clean, rowToCard, cardToRow, today } from './board.js?v=20261217121728';
 
 // Supabase project "pureteam". The publishable key is public by design; every request also carries the per-device board
 // key (X-Board-Key), which the tables' row-level policies check. No key = no rows.
@@ -329,7 +329,7 @@ const ago = iso => { const m = (Date.now() - Date.parse(iso)) / 60000; return m 
 // Departments by what they own (lead first = where an unnamed brief goes). Names stay functional on purpose.
 const CREWS = [
   ['Engineering', 'Unreal code: Plugin_Tools · PureTools · BladeGrass · PureCrowds · PureAgent · PGP', ['pt-builder', 'pt-probe', 'pt-debugger', 'pt-reviewer', 'pt-tester', 'pt-improver', 'pt-graph', 'pt-builder-opus', 'pt-debugger-opus']],
-  ['Content', 'courses · meshes · textures · vegetation · the look', ['pt-course', 'pt-asset', 'pt-look']],
+  ['Content', 'courses · meshes · textures · vegetation · video · the look', ['pt-course', 'pt-asset', 'pt-video', 'pt-look']],
   ['QA & Release', 'UI review · performance · release gate', ['pt-perf', 'pt-ui', 'pt-release-gate']],
   ['Operations', 'inbox · build box · research · pages', ['pt-inbox', 'pt-buildbox', 'pt-research', 'pt-pages']],
   ['Executive', 'Blake · escalation of last resort', ['pt-fable']],

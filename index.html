@@ -62,11 +62,12 @@ button:disabled{opacity:.5;cursor:default}
 .team{display:grid;gap:14px;max-width:1500px}
 .chief{background:var(--col);border:1px solid var(--accent);border-radius:8px;padding:12px 14px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
 .chief b{color:var(--accent);font-size:15px} .chief span{color:var(--dim);font-size:12.5px}
-.crews{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.crews{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;align-items:start}
 .crew{background:var(--col);border:1px solid var(--line);border-radius:8px;padding:10px}
 .crew h2{font-size:12px;text-transform:uppercase;letter-spacing:1px;margin:2px 4px 10px;color:var(--dim);display:flex;justify-content:space-between}
 .crew h2 small{text-transform:none;letter-spacing:0;font-weight:400}
-.crew .ag{margin-bottom:8px} .crew .ag:last-child{margin-bottom:0}
+.crew .own{color:var(--dim);font-size:12px;margin:-6px 4px 10px}
+.crew .ag{margin-bottom:8px} .crew .ag:last-child{margin-bottom:0} .crew .ag.lead{border-color:var(--pill)} .ag .pill{font-size:10px;padding:0 6px;background:var(--pill);border-radius:8px;margin-left:4px}
 .ag{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--line);border-radius:8px;padding:10px 12px;cursor:pointer}
 .ag .brief{display:none;gap:6px;margin-top:8px} .ag.open .brief{display:flex} .ag .brief input{padding:7px 10px} .ag .brief button{padding:7px 12px;font-size:12px;white-space:nowrap}
 .runs{background:var(--col);border:1px solid var(--line);border-radius:8px;padding:10px}
@@ -166,7 +167,7 @@ label{display:block;margin:10px 0 4px;color:var(--dim);font-size:12px}
 <div id="toast"><span id="toast-msg"></span><button id="toast-btn" hidden></button></div>
 
 <script type="module">
-import { LABELS, newCard, clean, rowToCard, cardToRow, today } from './board.js?v=20261217110413';
+import { LABELS, newCard, clean, rowToCard, cardToRow, today } from './board.js?v=20261217112700';
 
 // Supabase project "pureteam". The publishable key is public by design; every request also carries the per-device board
 // key (X-Board-Key), which the tables' row-level policies check. No key = no rows.
@@ -321,17 +322,19 @@ function renderInbox() {
   $('inbox').innerHTML = cards.map(c => cardHtml(c, 'Inbox')).join('') || '<div class="empty">Inbox is clear. The sweep runs every morning.</div>';
 }
 const ago = iso => { const m = (Date.now() - Date.parse(iso)) / 60000; return m < 1 ? 'now' : m < 60 ? `${m | 0} min` : m < 1440 ? `${(m / 60) | 0} h` : `${(m / 1440) | 0} d`; };
+// Departments by what they own (lead first = where an unnamed brief goes). Names stay functional on purpose.
 const CREWS = [
-  ['Build', 'probe → debugger → builder → reviewer → tester', ['pt-probe', 'pt-debugger', 'pt-builder', 'pt-reviewer', 'pt-tester', 'pt-improver', 'pt-graph']],
-  ['Quality', 'ui · perf · look · release gate', ['pt-ui', 'pt-perf', 'pt-look', 'pt-release-gate']],
-  ['Ops', 'inbox · build box · assets · courses · pages · research', ['pt-inbox', 'pt-buildbox', 'pt-asset', 'pt-course', 'pt-pages', 'pt-research']],
-  ['Escalation', 'only after the tier below fails', ['pt-debugger-opus', 'pt-builder-opus', 'pt-fable']],
+  ['Engineering', 'Unreal code: Plugin_Tools · PureTools · BladeGrass · PureCrowds · PureAgent · PGP', ['pt-builder', 'pt-probe', 'pt-debugger', 'pt-reviewer', 'pt-tester', 'pt-improver', 'pt-graph', 'pt-builder-opus', 'pt-debugger-opus']],
+  ['Content', 'courses · meshes · textures · vegetation · the look', ['pt-course', 'pt-asset', 'pt-look']],
+  ['QA & Release', 'UI review · performance · release gate', ['pt-perf', 'pt-ui', 'pt-release-gate']],
+  ['Operations', 'inbox · build box · research · pages', ['pt-inbox', 'pt-buildbox', 'pt-research', 'pt-pages']],
+  ['Executive', 'Blake · escalation of last resort', ['pt-fable']],
 ];
 const fmtDur = ms => ms < 60e3 ? `${Math.round(ms / 1e3)} s` : ms < 3600e3 ? `${Math.round(ms / 60e3)} min` : `${(ms / 3600e3).toFixed(1)} h`;
-function agentHtml(a) {
+function agentHtml(a, lead = false) {
   const open = openAgents.has(a.name);
-  return `<div class="ag ${esc(a.status)}${open ? ' open' : ''}" data-agent="${esc(a.name)}">
-    <div class="n"><i></i>${esc(a.name)} <span class="tier">${esc(a.tier)}</span><span class="when">${a.updated_at ? ago(a.updated_at) : ''}</span></div>
+  return `<div class="ag ${esc(a.status)}${open ? ' open' : ''}${lead ? ' lead' : ''}" data-agent="${esc(a.name)}">
+    <div class="n"><i></i>${esc(a.name)} <span class="tier">${esc(a.tier)}</span>${lead ? '<span class="pill">lead</span>' : ''}<span class="when">${a.updated_at ? ago(a.updated_at) : ''}</span></div>
     <div class="t">${esc(a.status === 'running' ? a.task || 'running' : a.result || a.task || 'idle')}</div>
     <div class="brief"><input placeholder="Brief ${esc(a.name)}… (queued for the next Claude session)" data-brief="${esc(a.name)}" onclick="event.stopPropagation()"><button class="primary" data-send="${esc(a.name)}">Queue</button></div></div>`;
 }
@@ -345,8 +348,10 @@ function renderTeam() {
   const week = Date.now() - 7 * 864e5, wk = runs.filter(r => Date.parse(r.s) > week);
   const queued = rows.filter(r => r.fields?.agent && r.col !== 'Archive');
   const crews = CREWS.map(([name, sub, list]) => {
-    const members = list.map(n => byName[n]).filter(Boolean).sort((a, b) => (order[a.status] ?? 9) - (order[b.status] ?? 9));
-    return `<div class="crew"><h2>${name}<small>${esc(sub)}</small></h2>${members.map(agentHtml).join('')}</div>`;
+    const lead = byName[list[0]];
+    const members = list.slice(1).map(n => byName[n]).filter(Boolean).sort((a, b) => (order[a.status] ?? 9) - (order[b.status] ?? 9));
+    const n = wk.filter(r => list.includes(r.n)).length;
+    return `<div class="crew"><h2>${name}<small>${n ? `${n} run${n > 1 ? 's' : ''} this week` : ''}</small></h2><div class="own">${esc(sub)}</div>${lead ? agentHtml(lead, true) : ''}${members.map(a => agentHtml(a)).join('')}</div>`;
   }).join('');
   const extra = agents.filter(a => !CREWS.some(c => c[2].includes(a.name)));
   const runHtml = runs.slice(0, 25).map(r => `<div class="run${r.e ? (r.ok ? '' : ' failed') : ' live'}"><span class="n">${esc(r.n)}</span><span>${esc(r.t)}</span><span class="m">${r.e ? fmtDur(Date.parse(r.e) - Date.parse(r.s)) : 'running'} · ${ago(r.s)}</span>${r.r ? `<span class="r">${esc(r.r)}</span>` : ''}</div>`).join('');

@@ -59,10 +59,11 @@ button:disabled{opacity:.5;cursor:default}
 .empty{color:var(--dim);padding:24px 0;text-align:center}
 /* Inbox + Team lists */
 .list{display:grid;gap:8px;max-width:min(1100px,100%)}
-.team{display:grid;gap:14px}
+.team{display:block} .team>*{margin-bottom:14px}
 .chief{background:var(--col);border:1px solid var(--accent);border-radius:8px;padding:12px 14px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
 .chief b{color:var(--accent);font-size:15px} .chief span{color:var(--dim);font-size:12.5px}
-.crews{columns:340px;column-gap:14px} .crews .crew{break-inside:avoid;margin-bottom:14px;display:inline-block;width:100%;box-sizing:border-box}
+.crews{display:block;width:100%;column-count:1;column-gap:14px} .crews .crew{break-inside:avoid;margin-bottom:14px;display:inline-block;width:100%;box-sizing:border-box}
+@media (min-width:760px){.crews{column-count:2}} @media (min-width:1200px){.crews{column-count:3}} @media (min-width:1700px){.crews{column-count:4}} @media (min-width:2300px){.crews{column-count:5}}
 .crew{background:var(--col);border:1px solid var(--line);border-radius:8px;padding:10px}
 .crew h2{font-size:12px;text-transform:uppercase;letter-spacing:1px;margin:2px 4px 10px;color:var(--dim);display:flex;justify-content:space-between}
 .crew h2 small{text-transform:none;letter-spacing:0;font-weight:400}
@@ -167,7 +168,7 @@ label{display:block;margin:10px 0 4px;color:var(--dim);font-size:12px}
 <div id="toast"><span id="toast-msg"></span><button id="toast-btn" hidden></button></div>
 
 <script type="module">
-import { LABELS, newCard, clean, rowToCard, cardToRow, today } from './board.js?v=20261217113232';
+import { LABELS, newCard, clean, rowToCard, cardToRow, today } from './board.js?v=20261217114959';
 
 // Supabase project "pureteam". The publishable key is public by design; every request also carries the per-device board
 // key (X-Board-Key), which the tables' row-level policies check. No key = no rows.

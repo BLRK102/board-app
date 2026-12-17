@@ -140,7 +140,7 @@ label{display:block;margin:10px 0 4px;color:var(--dim);font-size:12px}
     <div id="cols"></div>
   </section>
   <section data-tab="inbox"><div id="inbox" class="list"></div></section>
-  <section data-tab="team"><div id="team" class="list"></div></section>
+  <section data-tab="team"><div id="team"></div></section>
   <section data-tab="calendar"><div id="full"></div></section>
   <section data-tab="pages"><div class="pbar"><button id="pback">← Back</button><button id="phub">Hub</button><span id="ptitle"></span></div><iframe id="pagesframe" title="Pure Pages" loading="lazy"></iframe></section>
 </main>
@@ -167,7 +167,7 @@ label{display:block;margin:10px 0 4px;color:var(--dim);font-size:12px}
 <div id="toast"><span id="toast-msg"></span><button id="toast-btn" hidden></button></div>
 
 <script type="module">
-import { LABELS, newCard, clean, rowToCard, cardToRow, today } from './board.js?v=20261217112942';
+import { LABELS, newCard, clean, rowToCard, cardToRow, today } from './board.js?v=20261217113033';
 
 // Supabase project "pureteam". The publishable key is public by design; every request also carries the per-device board
 // key (X-Board-Key), which the tables' row-level policies check. No key = no rows.

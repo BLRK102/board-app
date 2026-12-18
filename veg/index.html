@@ -178,6 +178,8 @@ const S = { index: [], runs: {}, items: [], verdicts: {}, steps: {}, packs: [], 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) {} return null; };
+// #token=<github token> in the address stores it on this device and strips it (phone sign-in without a paste box).
+try { const m = location.hash.match(/token=([^&]+)/); if (m) { localStorage.setItem("board:token", JSON.stringify(decodeURIComponent(m[1]).trim())); history.replaceState(null, "", location.pathname + location.search); } } catch (e) {}
 const token = () => { try { return JSON.parse(localStorage.getItem("board:token") || '""'); } catch (e) { return ""; } };
 S.page = ls("vd.page") || "progress"; S.rf = ls("vr.rfilter") || "To review";
 

@@ -239,7 +239,8 @@ async function poll() {
     S.loading = false; S.conn = "";
   } catch (e) {
     S.loading = false;
-    S.conn = e.auth ? "GitHub refused the token. Open the Board app on this device and paste a new one." : "Can't reach GitHub; showing the last copy. It keeps trying.";
+    if (e.auth) { try { localStorage.removeItem("board:token"); } catch (x) {} }
+    S.conn = e.auth ? "GitHub refused the token. Reload and paste a new one." : "Can't reach GitHub; showing the last copy. It keeps trying.";
   }
   polling = false;
   render();
@@ -491,7 +492,8 @@ async function saveVerdict(id, patch) {
     }
   } catch (e) {
     S.drafts[id] = body.note;
-    S.conn = e.auth ? "GitHub refused the token. Open the Board app on this device and paste a new one." : "Your last verdict did not save. Try again in a moment.";
+    if (e.auth) { try { localStorage.removeItem("board:token"); } catch (x) {} }
+    S.conn = e.auth ? "GitHub refused the token. Reload and paste a new one." : "Your last verdict did not save. Try again in a moment.";
   }
   S.saving--; render();
 }

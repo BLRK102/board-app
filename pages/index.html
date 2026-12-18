@@ -104,7 +104,8 @@ $("q").addEventListener("input", drawArchive);
     drawArchive();
   } catch (e) {
     $("msg").hidden = false;
-    $("msg").textContent = e.auth ? "The Board token was refused. Re-enter it in the Board app." : `Couldn't load the page list (${e.message}).`;
+    if (e.auth) { try { localStorage.removeItem("board:token"); } catch (x) {} }
+    $("msg").textContent = e.auth ? "The GitHub token was refused. Reload this page and paste a new one." : `Couldn't load the page list (${e.message}).`;
   }
 })();
 </script>

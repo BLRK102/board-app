@@ -90,7 +90,7 @@ $("q").addEventListener("input", drawArchive);
 (async () => {
   if (!token()) {
     $("msg").hidden = false;
-    $("msg").innerHTML = `This device isn't signed in. Open the <a href="../">Board</a> once and add your token there, then come back.`;
+    $("msg").innerHTML = `This device isn't signed in. Paste the GitHub token (the Board token from the PC) once; it stays in this browser only.<form onsubmit="event.preventDefault();localStorage.setItem('board:token',JSON.stringify(this.t.value.trim()));location.reload()" style="margin-top:12px;display:flex;gap:8px"><input name="t" type="password" placeholder="github token" style="flex:1;padding:8px;background:#111;color:#fff;border:1px solid #333;border-radius:6px"><button class="btn primary" type="submit">Save</button></form>`;
     return;
   }
   try {

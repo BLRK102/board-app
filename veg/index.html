@@ -322,7 +322,7 @@ function renderHead() {
 }
 
 function emptyBox(title, text, html) { return `<div class="empty"><b>${esc(title)}</b><br>${html || esc(text)}</div>`; }
-function signIn() { return emptyBox("Sign in first", "", `This page reads the vault through GitHub with the Board app's token. Open <a href="../" style="color:var(--accent)">the Board app</a> on this device once and paste the token there, then come back.`); }
+function signIn() { return emptyBox("Sign in first", "", `This page reads the vault through GitHub. Paste the GitHub token (the Board token from the PC) once; it stays in this browser only.<form onsubmit="event.preventDefault();localStorage.setItem('board:token',JSON.stringify(this.t.value.trim()));location.reload()" style="margin-top:12px;display:flex;gap:8px"><input name="t" type="password" placeholder="github token" style="flex:1;padding:8px;background:#111;color:#fff;border:1px solid #333;border-radius:6px"><button class="btn primary" type="submit">Save</button></form>`); }
 
 function renderProgress() {
   const r = run(), items = runItems(), el = $("pg-progress");
